@@ -1,0 +1,70 @@
+<!doctype html><html lang="uk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#151515"><title>Avtohelp CV</title>
+<style>
+body{margin:0;background:#151515;color:#fff;font:16px system-ui,sans-serif}main{max-width:480px;margin:auto;padding:16px}
+h1{font-size:26px;border-bottom:8px solid;border-image:repeating-linear-gradient(135deg,#FFC400 0 12px,#151515 12px 24px) 8;padding-bottom:10px}h2{font-size:18px}
+button,.btn,input,select{font:inherit;width:100%;box-sizing:border-box;padding:12px;margin:4px 0;border-radius:8px;border:1px solid #555;background:#242424;color:#fff}
+.y{background:#FFC400;color:#151515;border:0;font-weight:700;display:block;text-align:center;text-decoration:none}
+details,.card{border:1px solid #444;border-radius:8px;padding:10px;margin:8px 0}label{display:block;font-size:14px;color:#bbb}input[type=checkbox]{width:auto;margin-right:8px}small,a{color:#bbb}
+</style></head><body><main id="m">Завантаження…</main>
+<script>
+const S=[['wheel',1,'Колесо','Заміна чи прокол;Радіус;Є запаска?'],['jump',1,'Запуск і зарядка','12 чи 24 В;Двигун'],['fuel',1,'Підвіз палива','Вид палива;Скільки літрів'],['drain',1,'Злив палива','Що залито;Чи заводили двигун?'],['lock',1,'Відкривання авто','Де ключі?'],['pull',1,'Буксир і витягування','Де застрягло'],['evac',1,'Евакуатор','Куди везти'],['warm',1,'Відігрів авто','Тип двигуна'],['fix',1,'Дрібний ремонт','Що сталося'],['diag',1,'Діагностика','Яка лампочка горить?'],['driver',1,'Тверезий водій','Куди їхати'],['battery',0,'Новий акумулятор','Двигун і рік'],['insure',0,'Страхування','Вид страховки'],['tyre',0,'Виїзний шиномонтаж','Радіус і кількість'],['parts',0,'Запчастини з доставкою','VIN-код;Яка деталь?'],['check',0,'Перевірка перед купівлею','Посилання на оголошення'],['dtp',0,'Європротокол','Коли сталося?']];
+const F=[['type','Тип ціни',['за домовленістю','від','фіксована']],['price','Ціна, грн'],['night','Надбавка вночі, грн'],['weekend','Надбавка у вихідні, грн'],['holiday','Надбавка у свята, грн'],['weather','Надбавка за негоду, грн'],['urgent','Надбавка за терміновість, грн'],['km','За містом, грн/км'],['eta','Приїзд, хв'],['cancel','Скасування виклику, грн'],['hours','Години'],['note','Опис']];
+const G=[['name','Назва / ім’я'],['phone','Телефон (+380…)'],['city','Місто і зона виїзду'],['hours','Графік'],['tg','Telegram chat ID (необов’язково)']];
+const $=s=>document.querySelector(s),m=$('#m');
+const e=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const idOf=u=>(String(u).match(/\/s\/([\w-]+)\/exec/)||[])[1]||'';
+const helper=(new URLSearchParams(location.search).get('h')||'').replace(/[^\w-]/g,'');
+const my=()=>localStorage.my||'';
+async function api(id,action,data={}){
+ const r=await(await fetch(`https://script.google.com/macros/s/${id}/exec`,{method:'POST',body:JSON.stringify({action,...data})})).json();
+ if(r.error)throw Error(r.error);return r}
+const own=(action,data)=>api(my(),action,{...data,token:sessionStorage.t});
+const price=c=>c.type==='за домовленістю'||!c.price?'за домовленістю':(c.type==='від'?'від ':'')+c.price+' грн';
+
+async function client(){
+ if(!helper){m.innerHTML='<h1>Avtohelp CV</h1><p>Відкрийте посилання, яке дав вам майстер.</p><p><a href="#admin">Кабінет хелпера</a></p>';return}
+ const d=await api(helper,'public'),p=d.profile;
+ const list=g=>S.filter(s=>s[1]===g&&d.services[s[0]]?.on).map(s=>`<button data-s="${s[0]}">${s[2]}<br><small>${e(price(d.services[s[0]]))}</small></button>`).join('');
+ m.innerHTML=`<h1>${e(p.name||'Avtohelp CV')}</h1><p><small>${e(p.city)} ${e(p.hours)}</small></p>${p.phone?`<a class="btn y" href="tel:${e(p.phone)}">Подзвонити</a>`:''}<h2>Термінова допомога</h2>${list(1)}<h2>Послуги</h2>${list(0)}<div id="f"></div><p><a href="#admin">Кабінет хелпера</a></p>`;
+ m.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>form(S.find(s=>s[0]===b.dataset.s),d.services[b.dataset.s]))}
+
+function form(s,c){
+ let geo='';
+ const extra=F.slice(2).filter(f=>c[f[0]]).map(f=>`${f[1]}: ${e(c[f[0]])}`).join('<br>');
+ $('#f').innerHTML=`<div class="card"><h2>${s[2]}</h2><small>${extra}</small>
+ <label>Ваш телефон (обов’язково)<input id="tel" type="tel"></label><label>Ім’я<input id="nm"></label><label>Авто<input id="car"></label>
+ ${s[3].split(';').map(x=>`<label>${x}<input class="d" data-l="${x}"></label>`).join('')}
+ <button id="geo">Додати моє місцезнаходження</button><button class="y" id="send">Надіслати заявку</button></div>`;
+ $('#f').scrollIntoView();
+ $('#geo').onclick=()=>navigator.geolocation.getCurrentPosition(p=>{geo=p.coords.latitude+','+p.coords.longitude;$('#geo').textContent='Місце додано'},()=>alert('Дозвольте доступ до геолокації'));
+ $('#send').onclick=async ev=>{const phone=$('#tel').value.trim();if(phone.replace(/\D/g,'').length<10)return alert('Вкажіть телефон');
+  ev.target.disabled=true;
+  try{await api(helper,'order',{sid:s[0],phone,geo,name:$('#nm').value,car:$('#car').value,details:[...m.querySelectorAll('.d')].filter(i=>i.value).map(i=>i.dataset.l+': '+i.value).join('; ')});
+  $('#f').innerHTML='<div class="card">Заявку надіслано. Чекайте на дзвінок.</div>'}catch(x){ev.target.disabled=false;alert(x.message)}}}
+
+const forget=()=>{localStorage.removeItem('my');sessionStorage.clear();admin()};
+const input=(f,v,cls)=>`<label>${f[1]}${f[2]?`<select class="${cls}" data-k="${f[0]}">${f[2].map(o=>`<option ${o===v?'selected':''}>${o}</option>`).join('')}</select>`:`<input class="${cls}" data-k="${f[0]}" value="${e(v)}">`}</label>`;
+const read=(el,cls)=>Object.fromEntries([...el.querySelectorAll('.'+cls)].map(i=>[i.dataset.k,i.value.trim()]));
+
+async function admin(){
+ if(!my()){m.innerHTML='<h1>Кабінет хелпера</h1><label>Ваше посилання скрипта (…/exec)<input id="url"></label><button class="y" id="ok">Зберегти посилання</button>';
+  $('#ok').onclick=()=>{const id=idOf($('#url').value);if(!id)return alert('Посилання має закінчуватися на /exec');localStorage.my=id;sessionStorage.clear();admin()};return}
+ if(!sessionStorage.t){m.innerHTML='<h1>Кабінет хелпера</h1><label>Логін<input id="lg" autocomplete="username"></label><label>Пароль<input id="pw" type="password" autocomplete="current-password"></label><button class="y" id="in">Увійти</button><button id="ch">Змінити посилання</button>';
+  $('#in').onclick=()=>api(my(),'login',{login:$('#lg').value.trim(),password:$('#pw').value}).then(r=>{sessionStorage.t=r.token;route()}).catch(x=>alert(x.message));$('#ch').onclick=forget;return}
+ m.innerHTML='Завантаження…';
+ const d=await own('me');
+ const link=location.origin+location.pathname+'?h='+my();
+ m.innerHTML=`<h1>Кабінет</h1><label>Посилання для клієнтів<input readonly value="${e(link)}" onfocus="this.select()"></label><button id="ref">Оновити заявки</button><h2>Заявки</h2>
+ ${d.orders.map(o=>`<div class="card"><b>${e(o.service)}</b> <small>${e(o.time)}</small><br>${e(o.name)} ${e(o.car)}<br>${e(o.details)}<a class="btn y" href="tel:${e(o.phone)}">${e(o.phone)}</a>${o.geo?`<a class="btn" href="https://maps.google.com/?q=${encodeURIComponent(o.geo)}">На карті</a>`:''}<select data-o="${e(o.id)}">${['нова','прийнята','виконана','скасована'].map(x=>`<option ${x===o.status?'selected':''}>${x}</option>`).join('')}</select></div>`).join('')||'<p>Заявок ще немає.</p>'}
+ <details><summary>Мої дані</summary>${G.map(f=>input(f,d.profile[f[0]],'g')).join('')}</details><h2>Мої послуги</h2>
+ ${S.map(s=>{const c=d.services[s[0]]||{};return`<details data-id="${s[0]}" data-n="${s[2]}"><summary>${s[2]}</summary><label><input type="checkbox" ${c.on?'checked':''}>Увімкнена</label>${F.map(f=>input(f,c[f[0]],'v')).join('')}</details>`}).join('')}
+ <button class="y" id="save">Зберегти</button><button id="out">Вийти</button><button id="ch">Змінити посилання</button>`;
+ const fail=x=>alert(x.message);
+ $('#ref').onclick=route;
+ $('#save').onclick=()=>own('save',{profile:read(m,'g'),services:Object.fromEntries([...m.querySelectorAll('[data-id]')].map(x=>[x.dataset.id,{id:x.dataset.id,name:x.dataset.n,on:x.querySelector('[type=checkbox]').checked,...read(x,'v')}]))}).then(()=>alert('Збережено')).catch(fail);
+ m.querySelectorAll('[data-o]').forEach(x=>x.onchange=()=>own('status',{id:x.dataset.o,status:x.value}).catch(fail));
+ $('#out').onclick=()=>own('logout').catch(()=>{}).then(()=>{sessionStorage.clear();admin()});$('#ch').onclick=forget}
+
+function route(){(location.hash==='#admin'?admin():client()).catch(x=>{m.innerHTML=`<p>${e(x.message)}</p><button class="y" id="re">Спробувати ще</button>`;$('#re').onclick=()=>{sessionStorage.clear();route()}})}
+onhashchange=route;route();
+</script></body></html>

@@ -26,11 +26,22 @@ label{display:block;font-size:14px;color:var(--s);margin-top:6px}input[type=chec
 .geo{border:2px solid var(--a);color:var(--a);font-weight:600;padding:16px}
 .tabs{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));max-width:448px;margin:auto;display:flex;gap:6px;padding:6px;border-radius:24px;background:rgba(29,35,39,.9);border:1px solid var(--l)}
 .tabs button{margin:0;border:0;font-size:14px;padding:12px 4px}.tabs .on{background:var(--a);color:var(--ink);font-weight:600}.del{color:#ff8f8f}
+.tiles button[aria-pressed=true],.row[aria-pressed=true]{border:2px solid var(--a);background:rgba(46,196,182,.18)}
+.bar{display:flex;gap:8px}.soc{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}.soc a{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;text-decoration:none;width:64px}
+.sv{display:flex;gap:8px;align-items:center}.sv>div{flex:1}.sv button{width:auto;margin:0;min-width:48px}.sv .sw.on{background:var(--a);color:var(--ink)}
+[hidden]{display:none!important}.bar:not(:has(a,button:not([hidden]))){display:none}
 </style></head><body><main id="m">Завантаження…</main>
 <script>
 const S=[['wheel',1,'Колесо','Заміна чи прокол;Радіус;Є запаска?'],['jump',1,'Запуск і зарядка','12 чи 24 В;Двигун'],['fuel',1,'Підвіз палива','Вид палива;Скільки літрів'],['drain',1,'Злив палива','Що залито;Чи заводили двигун?'],['lock',1,'Відкривання авто','Де ключі?'],['pull',1,'Буксир і витягування','Де застрягло'],['evac',1,'Евакуатор','Куди везти'],['warm',1,'Відігрів авто','Тип двигуна'],['fix',1,'Дрібний ремонт','Що сталося'],['diag',1,'Діагностика','Яка лампочка горить?'],['driver',1,'Тверезий водій','Куди їхати'],['battery',0,'Новий акумулятор','Двигун і рік'],['insure',0,'Страхування','Вид страховки'],['tyre',0,'Виїзний шиномонтаж','Радіус і кількість'],['parts',0,'Запчастини з доставкою','VIN-код;Яка деталь?'],['check',0,'Перевірка перед купівлею','Посилання на оголошення'],['dtp',0,'Європротокол','Коли сталося?']];
 const F=[['type','Тип ціни',['за домовленістю','від','фіксована']],['price','Ціна, грн'],['night','Надбавка вночі, грн'],['weekend','Надбавка у вихідні, грн'],['holiday','Надбавка у свята, грн'],['weather','Надбавка за негоду, грн'],['urgent','Надбавка за терміновість, грн'],['km','За містом, грн/км'],['eta','Приїзд, хв'],['cancel','Скасування виклику, грн'],['hours','Години'],['note','Опис']];
-const G=[['name','Назва / ім’я'],['phone','Телефон (+380…)'],['city','Місто і зона виїзду'],['hours','Графік'],['tg','Telegram chat ID (необов’язково)']];
+const G=[['name','Назва / ім’я'],['phone','Телефон (+380…)'],['city','Місто і зона виїзду'],['hours','Графік'],['tg','Telegram chat ID (необов’язково)'],['ig','Instagram (посилання або нік)'],['wa','WhatsApp (номер +380…)'],['tt','TikTok'],['vb','Viber (номер +380…)'],['stg','Telegram (посилання або нік)'],['fb','Facebook'],['th','Threads']];
+const SOC=[['ig','Instagram','brand-instagram','instagram.com/'],['wa','WhatsApp','brand-whatsapp'],['tt','TikTok','brand-tiktok','tiktok.com/@'],['vb','Viber','phone-call'],['stg','Telegram','brand-telegram','t.me/'],['fb','Facebook','brand-facebook','facebook.com/'],['th','Threads','brand-threads','threads.net/@']];
+function link(k,v,base){const d=v.replace(/\D/g,'');if(/^https?:\/\//i.test(v))return v;if(k==='wa')return 'https://wa.me/'+d;if(k==='vb')return 'viber://chat?number=%2B'+d;
+ return /\.[a-z]+\//i.test(v)?'https://'+v:'https://'+base+encodeURIComponent(v.replace(/^@/,''))}
+// стандартні послуги + збережені зміни та власні послуги хелпера
+function services(saved){const ids=[...new Set([...S.map(s=>s[0]),...Object.keys(saved)])];
+ return ids.map(id=>{const s=S.find(x=>x[0]===id),c=saved[id]||{},n=!!c.grp;
+  return{...c,id,name:c.name||(s?s[2]:'Послуга'),ask:n?c.ask:s?s[3]:'',grp:c.grp||(s&&s[1]?'термінова':'інша'),type:c.type||'за домовленістю',on:!!c.on}}).filter(x=>x.del!=='так')}
 const $=s=>document.querySelector(s),m=$('#m');
 const e=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const idOf=u=>(String(u).match(/\/s\/([\w-]+)\/exec/)||[])[1]||'';
@@ -48,25 +59,29 @@ const head=(t,sub)=>`<header><img src="${$('link[rel=icon]').href}" alt=""><div>
 
 async function client(){
  const d=await api(SID,'public'),p=d.profile;
- const on=g=>S.filter(s=>s[1]===g&&d.services[s[0]]?.on);
- const tile=s=>`<button class="g" data-s="${s[0]}">${ico(ICON[s[0]])}<span>${s[2]}</span><small>${e(price(d.services[s[0]]))}</small></button>`;
- const row=s=>`<button class="g row" data-s="${s[0]}">${ico(ICON[s[0]])}<span>${s[2]}<small>${e(price(d.services[s[0]]))}</small></span>${ico('chevron-right')}</button>`;
- const u=on(1),o=on(0);
+ const list=services(d.services).filter(x=>x.on),u=list.filter(x=>x.grp==='термінова'),o=list.filter(x=>x.grp!=='термінова');
+ const pick=new Set();
+ const tile=x=>`<button class="g" data-s="${e(x.id)}" aria-pressed="false">${ico(ICON[x.id]||'tool')}<span>${e(x.name)}</span><small>${e(price(x))}</small></button>`;
+ const row=x=>`<button class="g row" data-s="${e(x.id)}" aria-pressed="false">${ico(ICON[x.id]||'tool')}<span>${e(x.name)}<small>${e(price(x))}</small></span></button>`;
+ const soc=SOC.filter(s=>p[s[0]]).map(([k,n,i,base])=>`<a href="${e(link(k,p[k],base))}" target="_blank" rel="noopener">${ico(i)}${n}</a>`).join('');
  m.innerHTML=head(e(p.name||'Avtohelp CV'),[p.city,p.hours].filter(Boolean).map(e).join('<br>'))
  +(u.length?`<h2>Термінова допомога</h2><div class="tiles">${u.map(tile).join('')}</div>`:'')
  +(o.length?`<h2>Інші послуги</h2>${o.map(row).join('')}`:'')
- +`<h2>Як це працює</h2><div class="card">1. Залишаєте заявку<br>2. Майстер телефонує вам<br>3. Приїжджає та допомагає</div>
- <p><a href="#admin">Кабінет хелпера</a></p><div id="f"></div>`
- +(p.phone?`<div class="bar"><a class="btn y" href="tel:${e(p.phone)}">${ico('phone')} Подзвонити</a></div>`:'');
- m.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>form(S.find(s=>s[0]===b.dataset.s),d.services[b.dataset.s]))}
+ +`<h2>Як це працює</h2><div class="card">1. Оберіть одну чи кілька послуг<br>2. Майстер телефонує вам<br>3. Приїжджає та допомагає</div>
+ ${soc?`<div class="soc">${soc}</div>`:''}<p><a href="#admin">Кабінет хелпера</a></p><div id="f"></div>
+ <div class="bar">${p.phone?`<a class="btn y" href="tel:${e(p.phone)}">${ico('phone')} Подзвонити</a>`:''}<button class="y" id="go" hidden></button></div>`;
+ m.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{const id=b.dataset.s;pick.has(id)?pick.delete(id):pick.add(id);
+  b.setAttribute('aria-pressed',pick.has(id));$('#go').hidden=!pick.size;$('#go').textContent=`Оформити (${pick.size})`});
+ $('#go').onclick=()=>{if(pick.size>10)return alert('Не більше 10 послуг в одній заявці');form(list.filter(x=>pick.has(x.id)))}}
 
-function form(s,c){
+function form(sel){
  let geo='';
- const extra=F.slice(2).filter(f=>c[f[0]]).map(f=>`${f[1]}: ${e(c[f[0]])}`).join('<br>');
- const sheet=body=>{$('#f').innerHTML=`<div class="shade"><div class="sheet" role="dialog" aria-modal="true" aria-label="${s[2]}"><div class="top"><h2>${s[2]}</h2><button id="x" aria-label="Закрити">✕</button></div>${body}</div></div>`;$('#x').onclick=()=>{$('#f').innerHTML=''}};
- sheet(`<p style="color:var(--a);margin:4px 0">${e(price(c))}</p><small>${extra}</small>
+ const title=sel.length>1?`Заявка: ${sel.length} послуги`:e(sel[0].name);
+ const sum=sel.reduce((a,c)=>a+(c.type!=='за домовленістю'&&parseFloat(c.price)||0),0);
+ const info=sel.map(c=>`<div class="card"><b>${e(c.name)}</b> · ${e(price(c))}<br><small>${F.slice(2).filter(f=>c[f[0]]).map(f=>`${f[1]}: ${e(c[f[0]])}`).join('<br>')}</small>${String(c.ask||'').split(';').filter(x=>x.trim()).map(x=>`<label>${e(x)}<input class="d" data-l="${e((sel.length>1?c.name+', ':'')+x)}"></label>`).join('')}</div>`).join('');
+ const sheet=body=>{$('#f').innerHTML=`<div class="shade"><div class="sheet" role="dialog" aria-modal="true" aria-label="${title}"><div class="top"><h2>${title}</h2><button id="x" aria-label="Закрити">✕</button></div>${body}</div></div>`;$('#x').onclick=()=>{$('#f').innerHTML=''}};
+ sheet(`${info}${sum?`<p style="color:var(--a)">Орієнтовно від ${sum} грн</p>`:''}
  <label>Ваш телефон (обов’язково)<input id="tel" type="tel" autocomplete="tel" value="+380"></label><label>Ім’я<input id="nm" autocomplete="name"></label><label>Авто<input id="car" placeholder="Марка і модель"></label>
- ${s[3].split(';').map(x=>`<label>${x}<input class="d" data-l="${x}"></label>`).join('')}
  <button class="geo" id="geo">${ico('map-pin')} Поділитися місцезнаходженням</button><div id="gs" aria-live="polite"></div>
  <label>Адреса або орієнтир<input class="d" data-l="Адреса"></label>
  <button class="y" id="send">${ico('send')} Надіслати заявку</button>`);
@@ -80,7 +95,7 @@ function form(s,c){
  gb.onclick=()=>{if(!navigator.geolocation)return done('Геолокація недоступна','<small>Впишіть адресу нижче.</small>');gb.disabled=sb.disabled=true;gb.textContent='Визначаю…';gs.textContent='';locate(true)};
  sb.onclick=async()=>{const phone=$('#tel').value.trim();if(phone.replace(/\D/g,'').length<10)return alert('Вкажіть телефон повністю');
   sb.disabled=true;
-  try{const r=await api(SID,'order',{sid:s[0],phone,geo,name:$('#nm').value,car:$('#car').value,details:[...m.querySelectorAll('.d')].filter(i=>i.value).map(i=>i.dataset.l+': '+i.value).join('; ')});
+  try{const r=await api(SID,'order',{sids:sel.map(x=>x.id),phone,geo,name:$('#nm').value,car:$('#car').value,details:[...m.querySelectorAll('.d')].filter(i=>i.value).map(i=>i.dataset.l+': '+i.value).join('; ')});
   sheet(`<p>Заявку <b>${e(r.no||'')}</b> надіслано. Чекайте на дзвінок майстра.</p>${r.link?`<a class="btn y" href="${e(r.link)}" target="_blank" rel="noopener">${ico('brand-telegram')} Отримувати статус у Telegram</a><small>Натисніть Start у боті. Підключення займає до хвилини.</small>`:''}`)}catch(x){sb.disabled=false;alert(x.message)}}}
 
 const input=(f,v,cls)=>`<label>${f[1]}${f[2]?`<select class="${cls}" data-k="${f[0]}">${f[2].map(o=>`<option ${o===v?'selected':''}>${o}</option>`).join('')}</select>`:`<input class="${cls}" data-k="${f[0]}" value="${e(v)}">`}</label>`;
@@ -95,15 +110,36 @@ async function admin(){
  const card=o=>`<div class="card"><b>${e(o.no)} ${e(o.service)}</b><br><small>${e(o.time)}${o.tg?' · клієнт у Telegram':''}</small><br>${e(o.name)} ${e(o.car)}<br>${e(o.details)}<a class="btn y" href="tel:${e(o.phone)}">${e(o.phone)}</a>${o.geo?`<a class="btn" style="display:block;text-align:center" href="https://maps.google.com/?q=${encodeURIComponent(o.geo)}">На карті</a>`:''}<select data-o="${e(o.id)}" aria-label="Статус">${['нова','прийнята','виконана','скасована'].map(x=>`<option ${x===o.status?'selected':''}>${x}</option>`).join('')}</select><button class="del" data-del="${e(o.id)}" data-no="${e(o.no)}">Видалити заявку</button></div>`;
  m.innerHTML=head('Кабінет',e(d.profile.name||'Avtohelp CV'))
  +`<section data-p="orders"><button id="ref">Оновити заявки</button>${d.orders.map(card).join('')||'<p>Заявок ще немає.</p>'}</section>
- <section data-p="services"><h2>Увімкніть послуги та вкажіть ціни</h2>${S.map(s=>{const c=d.services[s[0]]||{};return`<details data-id="${s[0]}" data-n="${s[2]}"><summary>${c.on?'✓ ':''}${s[2]}</summary><label><input type="checkbox" ${c.on?'checked':''}>Увімкнена</label>${F.map(f=>input(f,c[f[0]],'v')).join('')}</details>`}).join('')}<button class="y save">Зберегти</button></section>
+ <section data-p="services"><input id="q" placeholder="Пошук послуги" aria-label="Пошук послуги"><div id="sl"></div><button class="geo" id="add">+ Додати свою послугу</button></section>
  <section data-p="settings"><h2>Мої дані</h2><div class="card">${G.map(f=>input(f,d.profile[f[0]],'g')).join('')}<button class="y save">Зберегти</button></div>
  <h2>Посилання для клієнтів</h2><input readonly value="${e(location.origin+location.pathname)}" onfocus="this.select()" aria-label="Посилання для клієнтів"><p><a href="#">Сторінка клієнта</a></p><button id="out">Вийти</button></section>
+ <div id="ed"></div>
  <nav class="tabs">${[['orders','Заявки'+(fresh?` (${fresh})`:'')],['services','Послуги'],['settings','Налаштування']].map(([k,n])=>`<button data-t="${k}">${n}</button>`).join('')}</nav>`;
  const show=t=>{tab=t;m.querySelectorAll('[data-p]').forEach(x=>x.hidden=x.dataset.p!==t);m.querySelectorAll('[data-t]').forEach(x=>x.classList.toggle('on',x.dataset.t===t))};
  m.querySelectorAll('[data-t]').forEach(x=>x.onclick=()=>{show(x.dataset.t);scrollTo(0,0)});show(tab);
  const fail=x=>alert(x.message);
  $('#ref').onclick=route;
- m.querySelectorAll('.save').forEach(b=>b.onclick=()=>own('save',{profile:read(m,'g'),services:Object.fromEntries([...m.querySelectorAll('[data-id]')].map(x=>[x.dataset.id,{id:x.dataset.id,name:x.dataset.n,on:x.querySelector('[type=checkbox]').checked,...read(x,'v')}]))}).then(()=>alert('Збережено')).catch(fail));
+ let items=services(d.services);
+ const all=()=>({...d.services,...Object.fromEntries(items.map(x=>[x.id,x]))});
+ const save=()=>own('save',{profile:d.profile,services:all()}).then(()=>{d.services=all()});
+ const draw=()=>{const q=$('#q').value.toLowerCase();
+  $('#sl').innerHTML=items.filter(x=>x.name.toLowerCase().includes(q)).sort((a,b)=>b.on-a.on).map(x=>`<div class="card sv"><div>${e(x.name)}<br><small>${x.on?e(price(x)):'вимкнена'}</small></div><button data-ed="${e(x.id)}" aria-label="Редагувати">✎</button><button class="sw ${x.on?'on':''}" data-sw="${e(x.id)}" aria-pressed="${x.on}">${x.on?'Увімк':'Вимк'}</button></div>`).join('');
+  m.querySelectorAll('[data-sw]').forEach(b=>b.onclick=()=>{const x=items.find(i=>i.id===b.dataset.sw);x.on=!x.on;draw();save().catch(err=>{alert(err.message);route()})});
+  m.querySelectorAll('[data-ed]').forEach(b=>b.onclick=()=>edit(items.find(i=>i.id===b.dataset.ed)))};
+ const edit=(x,isNew)=>{
+  $('#ed').innerHTML=`<div class="shade"><div class="sheet" role="dialog" aria-modal="true" aria-label="Редагування послуги"><div class="top"><h2>${isNew?'Нова послуга':'Редагування'}</h2><button id="cl" aria-label="Закрити">✕</button></div>
+  ${input(['name','Назва'],x.name,'v')}${input(['ask','Запитання клієнту (через ;)'],x.ask,'v')}${input(['grp','Група',['термінова','інша']],x.grp,'v')}
+  ${F.slice(0,2).map(f=>input(f,x[f[0]],'v')).join('')}${input(F[8],x.eta,'v')}<details><summary>Надбавки та інше</summary>${F.slice(2).filter(f=>f[0]!=='eta').map(f=>input(f,x[f[0]],'v')).join('')}</details>
+  <button class="y" id="sv">Зберегти</button>${isNew?'':'<button class="del" id="rm">Видалити послугу</button>'}</div></div>`;
+  const close=()=>{$('#ed').innerHTML=''};
+  const commit=()=>save().then(()=>{if(x.del)items=items.filter(i=>i!==x);close();draw()}).catch(err=>{alert(err.message);route()});
+  $('#cl').onclick=close;
+  $('#sv').onclick=()=>{const v=read($('#ed'),'v');if(!v.name)return alert('Вкажіть назву');Object.assign(x,v);if(isNew&&!items.includes(x)){x.on=true;items.push(x)}commit()};
+  if(!isNew)$('#rm').onclick=()=>{if(confirm('Видалити послугу «'+x.name+'»?')){x.del='так';x.on=false;commit()}}};
+ $('#q').oninput=draw;
+ $('#add').onclick=()=>edit({id:'c'+Date.now(),name:'',ask:'',grp:'інша',type:'за домовленістю',on:false},true);
+ draw();
+ m.querySelector('.save').onclick=()=>{d.profile=read(m.querySelector('[data-p=settings]'),'g');save().then(()=>alert('Збережено')).catch(fail)};
  m.querySelectorAll('[data-o]').forEach(x=>x.onchange=()=>own('status',{id:x.dataset.o,status:x.value}).catch(fail));
  m.querySelectorAll('[data-del]').forEach(x=>x.onclick=()=>{if(confirm('Видалити заявку '+x.dataset.no+' назавжди?'))own('delete',{id:x.dataset.del}).then(route).catch(fail)});
  $('#out').onclick=()=>own('logout').catch(()=>{}).then(()=>{sessionStorage.clear();admin()})}
